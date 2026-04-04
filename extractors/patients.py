@@ -1,57 +1,47 @@
-"""Extraction des patients depuis les fichiers LESPAT*.*."""
+"""Extraction des patients depuis LESPAT.DAT — fichier maître."""
 
-import glob
 import os
 import re
 from collections import Counter
 
-from config import PATIENTS_PATTERN
+from config import LESPAT_FILENAME
 
 
 def extract_patients(source_dir):
-    """Extrait les patients depuis les fichiers LESPAT*.*.
+    """Extrait les patients depuis LESPAT.DAT.
 
-    Utilise la détection de motifs récurrents dans les fichiers binaires
-    pour identifier les enregistrements patients.
+    C'est le fichier maître : chaque patient_id trouvé ici sert de
+    clé de jointure avec tous les autres fichiers.
 
     Returns:
-        Liste de dictionnaires avec les champs patients.
+        Liste de dictionnaires avec les champs patients de base.
     """
-    pattern = os.path.join(source_dir, PATIENTS_PATTERN)
-    fichiers = sorted(glob.glob(pattern))
-    resultats = []
+    filepath = os.path.join(source_dir, LESPAT_FILENAME)
 
-    if not fichiers:
-        print(f"  Aucun fichier LESPAT*.* trouve dans {source_dir}")
-        return resultats
+    if not os.path.isfile(filepath):
+        print(f"  ERREUR : {LESPAT_FILENAME} introuvable dans {source_dir}")
+        return []
 
-    for filepath in fichiers:
-        nom_fichier = os.path.basename(filepath)
-        print(f"  Traitement de {nom_fichier}...")
-        patients = _extraire_patients_fichier(filepath, nom_fichier)
-        resultats.extend(patients)
-        print(f"    {len(patients)} patients extraits")
+    print(f"  Lecture de {LESPAT_FILENAME}...")
 
-    # Dédupliquer et compter les occurrences
-    resultats = _deduplicer_patients(resultats)
-    return resultats
-
-
-def _extraire_patients_fichier(filepath, source_fichier):
-    """Extrait les patients d'un fichier LESPAT par analyse binaire."""
     try:
         with open(filepath, "rb") as f:
             data = f.read()
     except IOError as e:
-        print(f"    Erreur lecture {filepath}: {e}")
+        print(f"  Erreur lecture : {e}")
         return []
 
-    # Extraire les chaînes lisibles (séquences d'au moins 3 caractères imprimables)
     chaines = _extraire_chaines(data, longueur_min=3)
+    patients = _detecter_patients(chaines)
+    patients = _deduplicer_patients(patients)
 
-    # Détecter les blocs patients par motifs récurrents
-    patients = _detecter_patients(chaines, source_fichier)
+    print(f"  {len(patients)} patients extraits")
     return patients
+
+
+def get_all_patient_ids(patients):
+    """Retourne l'ensemble des patient_id du fichier maître."""
+    return {p["patient_id"] for p in patients}
 
 
 def _extraire_chaines(data, longueur_min=3):
@@ -60,7 +50,7 @@ def _extraire_chaines(data, longueur_min=3):
     chaine_courante = []
 
     for octet in data:
-        if 32 <= octet <= 126:  # Caractères ASCII imprimables
+        if 32 <= octet <= 126:
             chaine_courante.append(chr(octet))
         else:
             if len(chaine_courante) >= longueur_min:
@@ -73,12 +63,8 @@ def _extraire_chaines(data, longueur_min=3):
     return chaines
 
 
-def _detecter_patients(chaines, source_fichier):
-    """Détecte les enregistrements patients dans une liste de chaînes.
-
-    Recherche des patterns : identifiant numérique suivi de nom/prénom
-    en majuscules.
-    """
+def _detecter_patients(chaines):
+    """Détecte les enregistrements patients par motifs récurrents."""
     patients = []
     re_id = re.compile(r"^\d{1,10}$")
     re_nom = re.compile(r"^[A-Z\s\-]{2,}$")
@@ -87,14 +73,12 @@ def _detecter_patients(chaines, source_fichier):
     while i < len(chaines) - 1:
         chaine = chaines[i].strip()
 
-        # Pattern : ID numérique suivi d'un nom en majuscules
         if re_id.match(chaine):
             patient_id = chaine
             nom = ""
             prenom = ""
             codes = []
 
-            # Chercher nom et prénom dans les chaînes suivantes
             j = i + 1
             while j < min(i + 6, len(chaines)):
                 suivant = chaines[j].strip()
@@ -115,8 +99,6 @@ def _detecter_patients(chaines, source_fichier):
                     "code_a": codes[0] if len(codes) > 0 else "",
                     "code_b": codes[1] if len(codes) > 1 else "",
                     "code_c": codes[2] if len(codes) > 2 else "",
-                    "occurrences_extraction": 1,
-                    "source_fichier": source_fichier,
                 })
                 i = j + 1
                 continue
@@ -127,18 +109,10 @@ def _detecter_patients(chaines, source_fichier):
 
 
 def _deduplicer_patients(patients):
-    """Déduplique les patients par patient_id et compte les occurrences."""
+    """Déduplique les patients par patient_id."""
     par_id = {}
-    compteur = Counter()
-
     for p in patients:
         pid = p["patient_id"]
-        compteur[pid] += 1
         if pid not in par_id:
             par_id[pid] = p
-
-    for pid, count in compteur.items():
-        if pid in par_id:
-            par_id[pid]["occurrences_extraction"] = count
-
     return list(par_id.values())

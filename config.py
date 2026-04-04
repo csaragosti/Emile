@@ -10,26 +10,14 @@ EXPORT_DIR = os.path.join(SOURCE_DIR, "EXPORT")
 CSV_SEPARATOR = ";"
 ENCODING = "utf-8"
 
-# Patterns de fichiers
-AGENDA_BAK_PATTERN = "AGENDA_*.bak"
-PATIENTS_PATTERN = "LESPAT*.*"
-ACTES_BAK_PATTERN = "ACTES_*.bak"
-AGENDA_DAT = "AGENDA32.DAT"
-PLANC_DAT = "1PLANC.DAT"
+# Fichier maître patients
+LESPAT_FILENAME = "LESPAT.DAT"
 
-# Champs agenda
-AGENDA_FIELDS = [
-    "date_rdv", "heure_rdv", "patient_id", "praticien_id",
-    "duree_minutes", "index_rdv", "ft", "operation_metier",
-    "operation_technique", "memo", "source_fichier",
-]
+# Extensions à scanner (toutes les bases potentielles)
+EXTENSIONS_SCAN = (".dat", ".DAT", ".bak", ".BAK")
 
-# Champs patients
-PATIENTS_FIELDS = [
-    "patient_id", "nom", "prenom", "code_a", "code_b", "code_c",
-    "occurrences_extraction", "source_fichier",
-]
+# Longueur minimale d'une chaîne lisible extraite
+MIN_STRING_LENGTH = 3
 
-# Champs actes
-ACTES_TEXTES_FIELDS = ["code_acte", "texte_acte", "reference_patient"]
-ACTES_CODES_FIELDS = ["code_acte", "reference"]
+# Champs du fichier maître patients (colonnes fixes)
+PATIENTS_BASE_FIELDS = ["patient_id", "nom", "prenom", "code_a", "code_b", "code_c"]

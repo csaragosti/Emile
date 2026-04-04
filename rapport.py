@@ -7,17 +7,14 @@ from config import ENCODING
 
 
 def generer_rapport(stats, export_dir):
-    """Génère un rapport texte résumant l'extraction.
+    """Génère un rapport texte résumant l'extraction complète.
 
     Args:
-        stats: Dictionnaire contenant les statistiques d'extraction.
-            Clés attendues :
-            - nb_agenda : nombre de RDV extraits
-            - nb_patients : nombre de patients extraits
-            - nb_actes_textes : nombre d'actes textes
-            - nb_actes_codes : nombre d'actes codes
-            - fichiers_traites : liste des fichiers traités
-            - analyses_dat : liste des résumés d'analyse .DAT
+        stats: Dictionnaire contenant :
+            - nb_patients : nombre de patients dans le fichier maître
+            - fichiers_scannes : liste de dicts par fichier scanné
+            - fichiers_avec_ids : liste des fichiers contenant des patient_ids
+            - nb_csv_generes : nombre de CSV exportés
             - erreurs : liste des erreurs rencontrées
         export_dir: Répertoire de sortie pour le rapport.
     """
@@ -34,28 +31,39 @@ def generer_rapport(stats, export_dir):
         "",
         "RESUME",
         "-" * 40,
-        f"Rendez-vous agenda : {stats.get('nb_agenda', 0)}",
-        f"Patients           : {stats.get('nb_patients', 0)}",
-        f"Actes (textes)     : {stats.get('nb_actes_textes', 0)}",
-        f"Actes (codes)      : {stats.get('nb_actes_codes', 0)}",
+        f"Patients (fichier maitre)  : {stats.get('nb_patients', 0)}",
+        f"Fichiers scannes           : {len(stats.get('fichiers_scannes', []))}",
+        f"Fichiers avec patient_ids  : {len(stats.get('fichiers_avec_ids', []))}",
+        f"CSV generes                : {stats.get('nb_csv_generes', 0)}",
         "",
-        "FICHIERS TRAITES",
-        "-" * 40,
     ]
 
-    for f in stats.get("fichiers_traites", []):
-        lignes.append(f"  - {f}")
-
+    # Détail par fichier scanné
+    lignes.append("DETAIL PAR FICHIER")
+    lignes.append("-" * 40)
+    for f in stats.get("fichiers_scannes", []):
+        nom = f.get("nom_fichier", "?")
+        type_l = f.get("type_lecture", "?")
+        nb_lignes = f.get("nb_lignes", 0)
+        nb_ids = f.get("nb_patient_ids", 0)
+        erreur = f.get("erreur")
+        if erreur:
+            lignes.append(f"  {nom} : ERREUR - {erreur}")
+        else:
+            lignes.append(
+                f"  {nom} : {nb_lignes} enregistrements, "
+                f"{nb_ids} patient_ids, lecture {type_l}"
+            )
     lignes.append("")
 
-    # Analyses .DAT
-    analyses = stats.get("analyses_dat", [])
-    if analyses:
-        lignes.append("ANALYSES FICHIERS .DAT")
+    # Fichiers contenant des patient_ids
+    fichiers_ids = stats.get("fichiers_avec_ids", [])
+    if fichiers_ids:
+        lignes.append("FICHIERS AVEC PATIENT_IDS (colonnes de l'index maitre)")
         lignes.append("-" * 40)
-        for analyse in analyses:
-            lignes.append(analyse.get("resume", ""))
-            lignes.append("")
+        for nom in fichiers_ids:
+            lignes.append(f"  - {nom}")
+        lignes.append("")
 
     # Erreurs
     erreurs = stats.get("erreurs", [])
